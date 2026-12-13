@@ -10,6 +10,12 @@ yang tidak tersedia ditulis "tidak tersedia", bukan ditebak.
 Dibangun untuk hackathon **Long Tail: AI Agents with CoinGecko Data**
 (Superteam × CoinGecko) — track **AI Agents**.
 
+> **In English:** Long Tail Radar is a token due-diligence agent for Solana.
+> Give it a ticker or a Solana contract address and it pulls live CoinGecko
+> data, computes a transparent risk score, and writes a short memo where
+> every number traces back to its source. Data that is unavailable is
+> reported as unavailable — never invented.
+
 - **Deadline submit: 15 Desember 2026, 23:59 UTC (16 Des 06:59 WIB)**
 - **Hasil: 22 Desember 2026**
 - **Track:** https://superteam.fun/earn/listing/long-tail-ai-agents-with-coingecko-data/
@@ -76,6 +82,58 @@ cp .env.example .env
 Key dibaca dari env var `COINGECKO_API_KEY` (dikirim sebagai header
 `x-cg-demo-api-key`); kalau tidak ada, otomatis fallback ke Demo API.
 
+## How CoinGecko API is used
+
+CoinGecko data is the core of the agent — every figure in the memo comes
+from a live API response, cited per line:
+
+- `GET /coins/{id}` — price, 24h/7d/30d change, market cap, 24h volume,
+  FDV, circulating/total supply, ATH and ATH date, market rank, categories,
+  and the token's Solana contract address.
+- `GET /coins/solana/contract/{address}` — resolves a Solana contract
+  address to a CoinGecko coin id, so users can paste either a ticker or an
+  address.
+- CoinGecko `/onchain` endpoints (Analyst key) for DEX pool liquidity;
+  without a key those return 401 on the Demo API, so the agent falls back
+  to the GeckoTerminal public API for pool reserves and says so in the memo.
+- The risk score is computed only from these live fields (liquidity =
+  volume/market cap, volatility = |7d change|, token age, dilution =
+  circulating/total supply). Holder concentration is not available from
+  either API and is reported as "tidak tersedia" (unavailable), not guessed.
+
+The agent runs end to end on the public Demo API with no key; an Analyst
+key in `.env` (see `.env.example`) raises limits and unlocks `/onchain`
+with no code change. No API key is committed to this repo.
+
+## How Solana is used
+
+- The agent is Solana-native: it only analyzes tokens that trade on Solana,
+  resolves Solana contract addresses via CoinGecko's Solana network
+  endpoint, and reads Solana DEX pool liquidity (reserves, pool age) for
+  the liquidity factor of the risk score.
+- Wrong-token guard: when a ticker search resolves to a low-ranked namesake
+  (e.g. typing `jupiter` hitting a dead token instead of Jupiter Exchange
+  on Solana), the memo warns and points to the correct Solana token instead
+  of silently analyzing the wrong asset.
+- Calibration was done on 13 live Solana tokens (BONK, JUP, RAY, DRIFT,
+  HNT, ORCA, GRASS, NOS, USELESS, PNUT, Slerf, michi, CatWifHat):
+  10 "layak diteliti lanjut" (worth a closer look), 2 "hati-hati"
+  (cautious), 1 "skip" — no risky token passed as safe.
+
+## Screenshots
+
+Live BONK memo (risk score 10/100):
+
+![BONK memo](assets/bonk-memo.png)
+
+Calibration across 13 Solana tokens:
+
+![Calibration](assets/calibration.png)
+
+Honest limits — unavailable data is reported, not invented:
+
+![Honest limits](assets/honest-limits.png)
+
 ## Struktur
 
 ```
@@ -93,11 +151,11 @@ examples/
 ## Status & roadmap
 
 - [x] Scaffold + CoinGecko Demo API + memo end-to-end (12 Des 2026)
-- [ ] Uji di 5–10 token long-tail Solana
+- [x] Uji di 13 token Solana live + kalibrasi token berisiko (CatWifHat SKIP 63)
+- [x] Demo video 2:30 (YouTube)
 - [ ] Tukar Analyst key begitu tiba (via `.env`, tanpa ubah kode)
 - [ ] Holder concentration via Solana RPC
 - [ ] Watchlist + perbandingan se-kategori
-- [ ] Demo video max 3 menit
 
 ## Catatan
 
